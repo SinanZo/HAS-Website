@@ -2,31 +2,26 @@ name: Check products data
 
 on:
   push:
-    branches: ["main", "master"]
+    branches: [main, master]
   pull_request:
-    branches: ["main", "master"]
+    branches: [main, master]
+
+permissions:
+  contents: read
 
 jobs:
   check-data:
     name: Validate products data
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
-          cache: 'pnpm'
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: 'latest'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
+          node-version: '22'
       - name: Run products data check
-        run: pnpm run check-data
+        run: npm run check-data
