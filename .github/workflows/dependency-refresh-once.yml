@@ -22,7 +22,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rc=0
+          # CRA 5's published peer range accepts TypeScript 4, not 5.
+          npm pkg set 'devDependencies.typescript=4.9.5'
           npm audit fix --package-lock-only --ignore-scripts --no-fund --json > "$RUNNER_TEMP/refresh.json" || rc=$?
           node - "$RUNNER_TEMP/refresh.json" <<'NODE'
           const fs = require('node:fs');
@@ -33,7 +34,14 @@ jobs:
           for (const level of ['low','moderate','high','critical','total']) console.log(level + ': ' + counts[level]);
           NODE
           git diff --exit-code -- . ':!package-lock.json' ':!package.json'
-          git diff --exit-code -- package.json
+          node <<'NODE'
+          const fs = require('node:fs'), cp = require('node:child_process');
+          const a = JSON.parse(cp.execFileSync('git',['show','HEAD:package.json'],{encoding:'utf8'}));
+          const b = JSON.parse(fs.readFileSync('package.json','utf8'));
+          if (b.devDependencies?.typescript !== '4.9.5') throw Error('Unexpected TypeScript resolution');
+          delete a.devDependencies.typescript; delete b.devDependencies.typescript;
+          if (JSON.stringify(a)!==JSON.stringify(b)) throw Error('Unexpected manifest changes');
+          NODE
           node -e "JSON.parse(require('fs').readFileSync('package-lock.json','utf8'))"
       - name: Commit candidate only to isolated branch
         env:
@@ -41,7 +49,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git add package-lock.json
+          git add package-lock.json package.json
           if git diff --cached --quiet; then
             echo 'No compatible dependency changes generated'
             exit 1
