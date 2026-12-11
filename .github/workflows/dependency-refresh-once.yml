@@ -1,0 +1,64 @@
+name: One-time compatible dependency refresh
+on:
+  push:
+    branches: [fix/dependency-refresh-v35]
+    paths:
+      - '.github/workflows/dependency-refresh-once.yml'
+permissions:
+  contents: write
+jobs:
+  refresh:
+    if: github.repository == 'SinanZo/HAS-Website' && github.ref == 'refs/heads/fix/dependency-refresh-v35'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Refresh compatible npm resolutions
+        shell: bash
+        run: |
+          set -euo pipefail
+          # CRA 5's published peer range accepts TypeScript 4, not 5.
+          npm pkg set 'devDependencies.typescript=4.9.5'
+          npm audit fix --package-lock-only --ignore-scripts --no-fund --json > "$RUNNER_TEMP/refresh.json" || rc=$?
+          node - "$RUNNER_TEMP/refresh.json" <<'NODE'
+          const fs = require('node:fs');
+          const r = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          if (r.error) throw Error('Registry operation failed');
+          const counts = r.audit?.metadata?.vulnerabilities ?? r.metadata?.vulnerabilities;
+          if (!counts) throw Error('Missing audit evidence');
+          for (const level of ['low','moderate','high','critical','total']) console.log(level + ': ' + counts[level]);
+          NODE
+          # Isolate the npm candidate; preserve the other tracked lockfiles unchanged.
+          git restore -- yarn.lock
+          git diff --exit-code -- . ':!package-lock.json' ':!package.json'
+          node <<'NODE'
+          const fs = require('node:fs'), cp = require('node:child_process');
+          const a = JSON.parse(cp.execFileSync('git',['show','HEAD:package.json'],{encoding:'utf8'}));
+          const b = JSON.parse(fs.readFileSync('package.json','utf8'));
+          if (b.devDependencies?.typescript !== '4.9.5') throw Error('Unexpected TypeScript resolution');
+          delete a.devDependencies.typescript; delete b.devDependencies.typescript;
+          if (JSON.stringify(a)!==JSON.stringify(b)) throw Error('Unexpected manifest changes');
+          NODE
+          node -e "JSON.parse(require('fs').readFileSync('package-lock.json','utf8'))"
+      - name: Commit candidate only to isolated branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add package-lock.json package.json
+          if git diff --cached --quiet; then
+            echo 'No compatible dependency changes generated'
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'fix: refresh compatible npm dependency resolutions'
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/fix/dependency-refresh-v35
