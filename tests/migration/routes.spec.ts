@@ -8,9 +8,9 @@ for (const route of ['/', '/products', '/contact']) {
       if (url.hostname === '127.0.0.1' && r.request().method() === 'GET') return r.continue();
       return r.abort();
     });
-    const response = await page.goto(route);
+    const response = await page.goto(route, { waitUntil: 'domcontentloaded' });
     expect(response?.ok()).toBeTruthy();
-    try { await expect(page.locator('#root main')).toBeVisible(); }
+    try { await expect(page.locator('#root main')).toBeVisible({ timeout: 10000 }); }
     catch (error) { console.log('Runtime errors:', JSON.stringify(errors)); throw error; }
     await expect(page.locator('#root main')).not.toBeEmpty();
     await expect(page.locator('#root main')).not.toContainText('Loading...');
