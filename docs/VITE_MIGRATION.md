@@ -1,0 +1,3 @@
+# CRA to Vite migration candidate
+
+This draft retains the existing source routes, React 18, public assets, and build/ output directory. Vite processes legacy JSX in .js files. Existing Playwright tests are retained. Only the npm lockfile is regenerated; yarn.lock and pnpm-lock.yaml remain historical and must be deliberately reconciled or retired before merging. Production hosting, analytics settings, and deployment configuration are unchanged. Before merge, verify runtime routing, localization, contact/cart flows, analytics consent, public asset paths, and the selected package manager. Do not treat a successful build as complete migration acceptance.

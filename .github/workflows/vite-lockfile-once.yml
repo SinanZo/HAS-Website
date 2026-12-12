@@ -1,0 +1,41 @@
+name: Generate npm migration lockfile
+on:
+  push:
+    branches: [fix/vite-migration-v44]
+    paths: ['.github/workflows/vite-lockfile-once.yml']
+permissions:
+  contents: write
+jobs:
+  generate:
+    if: github.repository == 'SinanZo/HAS-Website' && github.ref == 'refs/heads/fix/vite-migration-v44'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate npm lockfile without lifecycle scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          git restore -- yarn.lock pnpm-lock.yaml
+          git diff --exit-code -- . ':!package-lock.json'
+          node -e "JSON.parse(require('fs').readFileSync('package-lock.json','utf8'))"
+      - name: Save npm lockfile on candidate branch only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add package-lock.json
+          if git diff --cached --quiet; then exit 1; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'fix: generate Vite migration npm lockfile'
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/fix/vite-migration-v44
