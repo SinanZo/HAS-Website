@@ -4,7 +4,8 @@ import react from '@vitejs/plugin-react';
 export default defineConfig(({ mode }) => {
   // Preserve CRA's explicitly public variable namespace; never expose all of process.env.
   const env = loadEnv(mode, process.cwd(), 'REACT_APP_');
-  const publicEnv = Object.fromEntries(Object.entries(env).map(([key, value]) =>
+  const known = { REACT_APP_DISABLE_DEV_TOOLS: '', REACT_APP_GA4_ID: '', REACT_APP_SECURITY_LOG_ENDPOINT: '', ...env };
+  const publicEnv = Object.fromEntries(Object.entries(known).map(([key, value]) =>
     ['process.env.' + key, JSON.stringify(value)]));
   return {
     plugins: [
