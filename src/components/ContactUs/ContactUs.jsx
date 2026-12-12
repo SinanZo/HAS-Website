@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import ReactGA from "react-ga4"; // Make sure to install react-ga4 with: npm install react-ga4
 import "./ContactUs.css";
 
 const ContactUs = () => {
@@ -16,15 +15,10 @@ const ContactUs = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    // Send GA event before resetting form
-    ReactGA.event({
-      category: "Contact",
-      action: "Submit Contact Form",
-      label: formData.email,
-    });
-
-    alert(t("contact.successMessage", "Message sent successfully!"));
-    setFormData({ name: "", email: "", message: "" });
+    // No delivery API is configured. Open an email draft; never claim delivery.
+    const subject = encodeURIComponent("Website inquiry");
+    const body = encodeURIComponent(`Name: ${formData.name}\nEmail: ${formData.email}\n\n${formData.message}`);
+    window.location.href = `mailto:haspco@habusham.com?subject=${subject}&body=${body}`;
   };
 
   const containerStyle = { marginTop: "120px" };
@@ -74,6 +68,7 @@ const ContactUs = () => {
             <h3 className="form-title">
               <i className="fas fa-paper-plane"></i> {t("contact.sendMessage", "Send Us a Message")}
             </h3>
+            <p>{t("contact.emailDraftNotice", { defaultValue: "Your email application will open a draft. Review and send it there." })}</p>
             <form onSubmit={handleSubmit}>
               <input
                 type="text"
@@ -98,7 +93,7 @@ const ContactUs = () => {
                 value={formData.message}
                 onChange={handleChange}
               ></textarea>
-              <button type="submit">{t("contact.sendButton", "Send Message")}</button>
+              <button type="submit">{t("contact.openEmailDraft", { defaultValue: "Open email draft" })}</button>
             </form>
           </div>
 
